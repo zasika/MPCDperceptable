@@ -1,0 +1,1150 @@
+```html
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>255g Box MPCD & 프로파일 화질 평가 시스템</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    /* 스크롤바 및 커스텀 슬라이더 트랙/썸 스타일 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0a0a0a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #262626;
+      border-radius: 3px;
+    }
+    
+    /* ① MPCD 슬라이더 */
+    .range-mpcd::-webkit-slider-thumb {
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #f43f5e;
+      cursor: pointer;
+      box-shadow: 0 0 12px rgba(244, 63, 94, 0.8);
+      border: 2px solid #ffffff;
+      transition: transform 0.1s ease;
+    }
+    .range-mpcd::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    /* ② Gradual 슬라이더 */
+    .range-gradual::-webkit-slider-thumb {
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #a855f7;
+      cursor: pointer;
+      box-shadow: 0 0 12px rgba(168, 85, 247, 0.8);
+      border: 2px solid #ffffff;
+      transition: transform 0.1s ease;
+    }
+    .range-gradual::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    /* ③ Box 크기 슬라이더 */
+    .range-boxsize::-webkit-slider-thumb {
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #3b82f6;
+      cursor: pointer;
+      box-shadow: 0 0 12px rgba(59, 130, 246, 0.8);
+      border: 2px solid #ffffff;
+      transition: transform 0.1s ease;
+    }
+    .range-boxsize::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    /* ④ Roughness 거칠기 슬라이더 */
+    .range-roughness::-webkit-slider-thumb {
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #f59e0b;
+      cursor: pointer;
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.8);
+      border: 2px solid #ffffff;
+      transition: transform 0.1s ease;
+    }
+    .range-roughness::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    canvas {
+      image-rendering: pixelated;
+    }
+  </style>
+</head>
+<body class="bg-black text-gray-100 font-sans min-h-screen flex flex-col select-none overflow-x-hidden">
+
+  <!-- 상단 헤더 및 실시간 상태 바 -->
+  <header class="border-b border-neutral-800 bg-neutral-950/90 backdrop-blur px-6 py-3 flex flex-wrap items-center justify-between gap-4 sticky top-0 z-30">
+    <div class="flex items-center gap-3">
+      <div class="p-2 bg-blue-600/20 text-blue-400 rounded-lg border border-blue-500/30">
+        <i data-lucide="activity" class="w-5 h-5"></i>
+      </div>
+      <div>
+        <h1 class="font-bold text-base md:text-lg text-white flex items-center gap-2">
+          255g Box MPCD & 프로파일 분석 시스템
+          <span class="text-xs bg-blue-500/20 text-blue-400 border border-blue-500/30 px-2 py-0.5 rounded font-mono">v5.0</span>
+        </h1>
+        <p class="text-xs text-neutral-400">CIE 1931 White Pattern (x: 0.305, y: 0.321) 및 실시간 단면 프로파일 그래프</p>
+      </div>
+    </div>
+
+    <!-- 현황 요약 태그 -->
+    <div class="flex items-center gap-2 text-xs font-mono flex-wrap">
+      <div class="bg-neutral-900 border border-neutral-800 px-3 py-1.5 rounded-md flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-neutral-300"></span>
+        <span class="text-neutral-400">White 표준:</span>
+        <span class="text-white font-semibold">x: 0.305, y: 0.321</span>
+      </div>
+      <div class="bg-neutral-900 border border-neutral-800 px-3 py-1.5 rounded-md flex items-center gap-2">
+        <span id="badge-mpcd-dot" class="w-2 h-2 rounded-full bg-neutral-300"></span>
+        <span class="text-neutral-400">내부 MPCD:</span>
+        <span id="header-mpcd-badge" class="text-neutral-200 font-semibold">0.00 MPCD</span>
+      </div>
+      <div class="bg-neutral-900 border border-neutral-800 px-3 py-1.5 rounded-md flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-purple-400"></span>
+        <span class="text-neutral-400">경계:</span>
+        <span id="header-gradual-badge" class="text-purple-300 font-semibold">30 px</span>
+      </div>
+      <div class="bg-neutral-900 border border-neutral-800 px-3 py-1.5 rounded-md flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-blue-400"></span>
+        <span class="text-neutral-400">Box 크기:</span>
+        <span id="header-boxsize-badge" class="text-blue-400 font-semibold">70%</span>
+      </div>
+      <div class="bg-neutral-900 border border-neutral-800 px-3 py-1.5 rounded-md flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+        <span class="text-neutral-400">거칠기:</span>
+        <span id="header-roughness-badge" class="text-amber-400 font-semibold">25%</span>
+      </div>
+      <button id="btn-fullscreen" class="ml-1 bg-neutral-800 hover:bg-neutral-700 text-white p-2 rounded-md transition border border-neutral-700" title="전체 화면">
+        <i data-lucide="maximize-2" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- 메인 검사 영역 -->
+  <main class="flex-1 p-4 md:p-6 flex flex-col max-w-7xl w-full mx-auto space-y-6">
+    
+    <!-- 상부: 패턴 캔버스(좌) + 4개 조정 컨트롤 패널(우) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start w-full">
+      
+      <!-- [좌측] 패턴 화면 -->
+      <div class="lg:col-span-5 flex flex-col items-center justify-center bg-neutral-950 border border-neutral-800 rounded-2xl p-4 shadow-2xl relative">
+        <div class="w-full flex items-center justify-between mb-2.5 px-1">
+          <span class="text-xs font-semibold text-neutral-300 flex items-center gap-1.5">
+            <i data-lucide="monitor" class="w-4 h-4 text-blue-400"></i>
+            중앙 Box 얼룩 패턴 (512px)
+          </span>
+          <span class="text-xs font-mono text-neutral-500">Black 바탕 (#000000)</span>
+        </div>
+
+        <!-- 캔버스 컨테이너 -->
+        <div id="canvas-container" class="relative bg-black rounded-xl border border-neutral-800 p-3 shadow-inner max-w-full flex items-center justify-center overflow-hidden">
+          <canvas id="test-canvas" width="512" height="512" class="rounded border border-neutral-900 block max-w-full h-auto cursor-crosshair"></canvas>
+          
+          <!-- 기준 직방형 가이드 라인 -->
+          <div id="box-guide" class="absolute border border-dashed border-red-500/40 pointer-events-none transition-all duration-75 rounded-sm" style="width: 0px; height: 0px;"></div>
+
+          <!-- 프로파일 주사선(Scanline) 표시 오버레이 -->
+          <div id="scanline-guide" class="absolute left-3 right-3 border-t border-cyan-400/80 pointer-events-none z-10" style="top: 50%;">
+            <div class="absolute -top-2.5 -left-1 text-[9px] font-mono text-cyan-300 bg-black/80 px-1 rounded border border-cyan-500/30">Scanline Y</div>
+          </div>
+
+          <!-- X축 수직 스캔선 가이드 -->
+          <div id="hover-vline" class="absolute top-3 bottom-3 border-l border-yellow-400/70 pointer-events-none hidden z-10" style="left: 50%;"></div>
+
+          <!-- 실시간 픽셀 인스펙터 툴팁 -->
+          <div id="pixel-inspector" class="absolute hidden pointer-events-none bg-neutral-900/95 backdrop-blur-md border border-neutral-700 text-xs rounded-lg p-3 shadow-2xl text-white font-mono z-20 w-52 space-y-1.5">
+            <div class="flex items-center justify-between border-b border-neutral-800 pb-1 text-neutral-400 font-semibold">
+              <span>픽셀 실시간 좌표</span>
+              <span id="inspect-pos">X: 0, Y: 0</span>
+            </div>
+            <div class="flex justify-between"><span class="text-neutral-400">위치:</span><span id="inspect-zone" class="font-bold text-blue-400">내부 Box</span></div>
+            <div class="flex justify-between"><span class="text-neutral-400">현재 MPCD:</span><span id="inspect-mpcd" class="font-bold text-yellow-400">0.00</span></div>
+            <div class="flex justify-between items-center">
+              <span class="text-neutral-400">255g RGB:</span>
+              <div class="flex items-center gap-1.5">
+                <div id="inspect-color-swatch" class="w-3 h-3 rounded border border-white/40"></div>
+                <span id="inspect-rgb" class="font-bold">227, 237, 255</span>
+              </div>
+            </div>
+            <div class="flex justify-between"><span class="text-neutral-400">CIE xy:</span><span id="inspect-xy" class="text-neutral-300">0.305, 0.321</span></div>
+            <div class="flex justify-between"><span class="text-neutral-400">CIE u'v':</span><span id="inspect-uv" class="text-neutral-300">0.195, 0.308</span></div>
+          </div>
+        </div>
+
+        <div class="w-full mt-2.5 flex items-center justify-between text-xs text-neutral-500 font-mono">
+          <span>마우스 포인터 이동 시 그래프 연동</span>
+          <button id="btn-reseed" class="text-amber-400 hover:text-amber-300 flex items-center gap-1 font-sans font-semibold transition">
+            <i data-lucide="shuffle" class="w-3.5 h-3.5"></i>
+            새 거칠기 파형
+          </button>
+        </div>
+      </div>
+
+      <!-- [우측] 4개 조작 스크롤 패널 -->
+      <div class="lg:col-span-7 space-y-3.5">
+        
+        <!-- [스크롤 ①] MPCD 변화 (-5.0 Magentish ~ +5.0 Greenish) -->
+        <div class="bg-neutral-950 border border-neutral-800 rounded-2xl p-4 shadow-xl relative group hover:border-rose-500/40 transition">
+          <div class="flex items-center justify-between mb-1">
+            <div class="flex items-center gap-2">
+              <span class="w-5 h-5 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-400 text-xs font-bold flex items-center justify-center">①</span>
+              <label for="slider-mpcd" class="font-bold text-sm md:text-base text-white">
+                MPCD 변화
+              </label>
+            </div>
+            <div class="flex items-center gap-1 font-mono">
+              <span id="val-mpcd" class="text-2xl md:text-3xl font-black text-rose-400">0.00</span>
+              <span class="text-xs text-neutral-400">MPCD</span>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between text-xs font-mono text-neutral-400 mb-1.5">
+            <span class="text-fuchsia-400 font-semibold">- Magentish</span>
+            <span id="txt-mpcd-status" class="text-white font-bold">0.00 (Standard White)</span>
+            <span class="text-emerald-400 font-semibold">+ Greenish</span>
+          </div>
+
+          <input id="slider-mpcd" type="range" min="-5" max="5" step="0.05" value="0" 
+                 class="w-full h-2.5 bg-gradient-to-r from-fuchsia-600 via-neutral-200 to-emerald-500 rounded-lg appearance-none cursor-pointer range-mpcd focus:outline-none mb-2">
+
+          <div class="flex items-center justify-between text-xs text-neutral-400 font-mono">
+            <span>-5.0 MPCD</span>
+            <div class="flex gap-1.5">
+              <button class="btn-preset-mpcd bg-neutral-900 hover:bg-neutral-800 text-neutral-300 px-2 py-0.5 rounded border border-neutral-800" data-val="-5.0">-5.0</button>
+              <button class="btn-preset-mpcd bg-neutral-900 hover:bg-neutral-800 text-neutral-300 px-2 py-0.5 rounded border border-neutral-800" data-val="-2.5">-2.5</button>
+              <button class="btn-preset-mpcd bg-neutral-900 hover:bg-neutral-800 text-neutral-300 px-2 py-0.5 rounded border border-neutral-800" data-val="0.0">0.0</button>
+              <button class="btn-preset-mpcd bg-neutral-900 hover:bg-neutral-800 text-neutral-300 px-2 py-0.5 rounded border border-neutral-800" data-val="2.5">+2.5</button>
+              <button class="btn-preset-mpcd bg-neutral-900 hover:bg-neutral-800 text-neutral-300 px-2 py-0.5 rounded border border-neutral-800" data-val="5.0">+5.0</button>
+            </div>
+            <span>+5.0 MPCD</span>
+          </div>
+        </div>
+
+        <!-- [스크롤 ②] 경계 gradual (0 ~ 100 pixel) -->
+        <div class="bg-neutral-950 border border-neutral-800 rounded-2xl p-4 shadow-xl relative group hover:border-purple-500/40 transition">
+          <div class="flex items-center justify-between mb-1">
+            <div class="flex items-center gap-2">
+              <span class="w-5 h-5 rounded-full bg-purple-500/20 border border-purple-500/40 text-purple-300 text-xs font-bold flex items-center justify-center">②</span>
+              <label for="slider-gradual" class="font-bold text-sm md:text-base text-white">
+                경계 gradual
+              </label>
+            </div>
+            <div class="flex items-center gap-1 font-mono">
+              <span id="val-gradual" class="text-2xl md:text-3xl font-black text-purple-300">30</span>
+              <span class="text-xs text-neutral-400">pixel</span>
+            </div>
+          </div>
+
+          <p class="text-xs text-neutral-400 mb-1.5">내부와 외부 경계면 간의 혼합 전환 너비입니다.</p>
+
+          <input id="slider-gradual" type="range" min="0" max="100" step="1" value="30" 
+                 class="w-full h-2.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer range-gradual focus:outline-none mb-2">
+
+          <div class="flex items-center justify-between text-xs text-neutral-400 font-mono">
+            <span>0 px (직각)</span>
+            <div class="flex gap-1.5">
+              <button class="btn-preset-gradual bg-neutral-900 hover:bg-neutral-800 text-neutral-300 px-2 py-0.5 rounded border border-neutral-800" data-val="0">0px</button>
+              <button class="btn-preset-gradual bg-neutral-900 hover:bg-neutral-800 text-neutral-300 px-2 py-0.5 rounded border border-neutral-800" data-val="25">25px</button>
+              <button class="btn-preset-gradual bg-neutral-900 hover:bg-neutral-800 text-neutral-300 px-2 py-0.5 rounded border border-neutral-800" data-val="50">50px</button>
+              <button class="btn-preset-gradual bg-neutral-900 hover:bg-neutral-800 text-neutral-300 px-2 py-0.5 rounded border border-neutral-800" data-val="100">100px</button>
+            </div>
+            <span>100 px (서서히)</span>
+          </div>
+        </div>
+
+        <!-- [스크롤 ③] Box 크기 (50% ~ 100%) -->
+        <div class="bg-neutral-950 border border-neutral-800 rounded-2xl p-4 shadow-xl relative group hover:border-blue-500/40 transition">
+          <div class="flex items-center justify-between mb-1">
+            <div class="flex items-center gap-2">
+              <span class="w-5 h-5 rounded-full bg-blue-500/20 border border-blue-500/40 text-blue-400 text-xs font-bold flex items-center justify-center">③</span>
+              <label for="slider-boxsize" class="font-bold text-sm md:text-base text-white">
+                Box 크기
+              </label>
+            </div>
+            <div class="flex items-center gap-1 font-mono">
+              <span id="val-boxsize" class="text-2xl md:text-3xl font-black text-blue-400">70</span>
+              <span class="text-xs text-neutral-400">%</span>
+            </div>
+          </div>
+
+          <p class="text-xs text-neutral-400 mb-1.5">전체 패치 면적 대비 중앙 내부 Box의 비율입니다.</p>
+
+          <input id="slider-boxsize" type="range" min="50" max="100" step="1" value="70" 
+                 class="w-full h-2.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer range-boxsize focus:outline-none mb-2">
+
+          <div class="flex items-center justify-between text-xs text-neutral-400 font-mono">
+            <span>50%</span>
+            <div class="flex gap-1.5">
+              <button class="btn-preset-boxsize bg-neutral-900 hover:bg-neutral-800 text-neutral-300 px-2 py-0.5 rounded border border-neutral-800" data-val="50">50%</button>
+              <button class="btn-preset-boxsize bg-neutral-900 hover:bg-neutral-800 text-neutral-300 px-2 py-0.5 rounded border border-neutral-800" data-val="70">70%</button>
+              <button class="btn-preset-boxsize bg-neutral-900 hover:bg-neutral-800 text-neutral-300 px-2 py-0.5 rounded border border-neutral-800" data-val="85">85%</button>
+              <button class="btn-preset-boxsize bg-neutral-900 hover:bg-neutral-800 text-neutral-300 px-2 py-0.5 rounded border border-neutral-800" data-val="100">100%</button>
+            </div>
+            <span>100% (전체)</span>
+          </div>
+        </div>
+
+        <!-- [스크롤 ④] 박스 경계 거칠기 (0% ~ 100%) -->
+        <div class="bg-neutral-950 border border-neutral-800 rounded-2xl p-4 shadow-xl relative group hover:border-amber-500/40 transition">
+          <div class="flex items-center justify-between mb-1">
+            <div class="flex items-center gap-2">
+              <span class="w-5 h-5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-400 text-xs font-bold flex items-center justify-center">④</span>
+              <label for="slider-roughness" class="font-bold text-sm md:text-base text-white">
+                박스 경계 거칠기 (Roughness)
+              </label>
+            </div>
+            <div class="flex items-center gap-1 font-mono">
+              <span id="val-roughness" class="text-2xl md:text-3xl font-black text-amber-400">25</span>
+              <span class="text-xs text-neutral-400">%</span>
+            </div>
+          </div>
+
+          <p class="text-xs text-neutral-400 mb-1.5">박스 경계를 비정형 노이즈 파형으로 거칠게 변형시킵니다.</p>
+
+          <input id="slider-roughness" type="range" min="0" max="100" step="1" value="25" 
+                 class="w-full h-2.5 bg-neutral-800 rounded-lg appearance-none cursor-pointer range-roughness focus:outline-none mb-2">
+
+          <div class="flex items-center justify-between text-xs text-neutral-400 font-mono">
+            <span>0% (직선)</span>
+            <div class="flex gap-1.5">
+              <button class="btn-preset-roughness bg-neutral-900 hover:bg-neutral-800 text-neutral-300 px-2 py-0.5 rounded border border-neutral-800" data-val="0">0%</button>
+              <button class="btn-preset-roughness bg-neutral-900 hover:bg-neutral-800 text-neutral-300 px-2 py-0.5 rounded border border-neutral-800" data-val="25">25%</button>
+              <button class="btn-preset-roughness bg-neutral-900 hover:bg-neutral-800 text-neutral-300 px-2 py-0.5 rounded border border-neutral-800" data-val="50">50%</button>
+              <button class="btn-preset-roughness bg-neutral-900 hover:bg-neutral-800 text-neutral-300 px-2 py-0.5 rounded border border-neutral-800" data-val="100">100%</button>
+            </div>
+            <span>100% (거침)</span>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- 하단: 가로 MPCD 프로파일 그래프 (Horizontal MPCD Profile Graph) -->
+    <div class="w-full bg-neutral-950 border border-neutral-800 rounded-2xl p-5 shadow-2xl relative space-y-3">
+      
+      <!-- 그래프 헤더 및 조작 옵션 -->
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-800/80 pb-3">
+        <div class="flex items-center gap-2">
+          <div class="p-1.5 bg-cyan-500/20 text-cyan-400 rounded border border-cyan-500/30">
+            <i data-lucide="line-chart" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h2 class="font-bold text-sm md:text-base text-white flex items-center gap-2">
+              가로 MPCD 프로파일 그래프 (Horizontal Cross-Section)
+            </h2>
+            <p class="text-xs text-neutral-400">X축 픽셀 위치(0~512px)에 따른 MPCD 수치 변화 단면 그래프</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-4 text-xs font-mono flex-wrap">
+          <!-- 주사선 위치 모드 토글 -->
+          <div class="flex items-center gap-2 bg-neutral-900 px-2.5 py-1 rounded border border-neutral-800">
+            <span class="text-neutral-400">Scanline 위치:</span>
+            <button id="btn-scan-center" class="bg-cyan-600 text-white px-2 py-0.5 rounded font-medium transition">Y=256 (중앙)</button>
+            <button id="btn-scan-follow" class="text-neutral-400 hover:text-white px-2 py-0.5 rounded font-medium transition">마우스 연동</button>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <span class="text-neutral-400">현재 Scan Y:</span>
+            <span id="txt-current-scany" class="text-cyan-300 font-bold">256 px</span>
+          </div>
+
+          <label class="flex items-center gap-2 cursor-pointer text-neutral-300 hover:text-white">
+            <input id="chk-show-guide" type="checkbox" checked class="w-4 h-4 rounded bg-neutral-900 border-neutral-700 text-blue-600 focus:ring-0">
+            <span>Box 가이드 표시</span>
+          </label>
+
+          <button id="btn-reset" class="bg-neutral-900 hover:bg-neutral-800 text-neutral-300 px-3 py-1 rounded border border-neutral-800 flex items-center gap-1.5 transition">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            초기화
+          </button>
+        </div>
+      </div>
+
+      <!-- 프로파일 그래프 캔버스 및 레전드 -->
+      <div class="relative w-full overflow-hidden">
+        <canvas id="profile-canvas" width="1024" height="220" class="w-full h-48 bg-black rounded-xl border border-neutral-900 block cursor-crosshair"></canvas>
+
+        <!-- 그래프 마우스 호버 인스펙터 레전드 -->
+        <div id="graph-hover-info" class="absolute top-3 right-4 bg-neutral-900/90 backdrop-blur border border-neutral-700 px-3 py-1.5 rounded-lg text-xs font-mono text-white hidden flex items-center gap-3">
+          <span>X: <strong id="graph-x-val" class="text-yellow-400">0</strong> px</span>
+          <span>MPCD: <strong id="graph-mpcd-val" class="text-cyan-300">0.00</strong></span>
+        </div>
+      </div>
+
+      <!-- 프로파일 실시간 주요 요약 데이터 -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono pt-1">
+        <div class="bg-neutral-900/60 border border-neutral-800/80 p-2.5 rounded-lg flex justify-between items-center">
+          <span class="text-neutral-400">최대 MPCD:</span>
+          <span id="stat-max-mpcd" class="text-emerald-400 font-bold">0.00</span>
+        </div>
+        <div class="bg-neutral-900/60 border border-neutral-800/80 p-2.5 rounded-lg flex justify-between items-center">
+          <span class="text-neutral-400">최소 MPCD:</span>
+          <span id="stat-min-mpcd" class="text-fuchsia-400 font-bold">0.00</span>
+        </div>
+        <div class="bg-neutral-900/60 border border-neutral-800/80 p-2.5 rounded-lg flex justify-between items-center">
+          <span class="text-neutral-400">내부 평탄 구간:</span>
+          <span id="stat-flat-width" class="text-blue-400 font-bold">0 px</span>
+        </div>
+        <div class="bg-neutral-900/60 border border-neutral-800/80 p-2.5 rounded-lg flex justify-between items-center">
+          <span class="text-neutral-400">전환 경계 폭:</span>
+          <span id="stat-transition-width" class="text-purple-300 font-bold">0 px</span>
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- JavaScript 연산 엔진 (프로파일 그래프 & 캔버스 동기화) -->
+  <script>
+    lucide.createIcons();
+
+    // -------------------------------------------------------------
+    // [1] 초고속 2D Multi-Octave Noise
+    // -------------------------------------------------------------
+    class FastNoise {
+      constructor(seed = 12345) {
+        this.reseed(seed);
+      }
+
+      reseed(seed) {
+        this.p = new Uint8Array(512);
+        const perm = new Uint8Array(256);
+        for (let i = 0; i < 256; i++) perm[i] = i;
+        
+        let s = seed;
+        for (let i = 255; i > 0; i--) {
+          s = (s * 16807) % 2147483647;
+          const j = Math.floor((s / 2147483647) * (i + 1));
+          const t = perm[i]; perm[i] = perm[j]; perm[j] = t;
+        }
+        for (let i = 0; i < 512; i++) this.p[i] = perm[i & 255];
+      }
+
+      fade(t) { return t * t * t * (t * (t * 6 - 15) + 10); }
+      lerp(t, a, b) { return a + t * (b - a); }
+      
+      grad(hash, x, y) {
+        const h = hash & 7;
+        const u = h < 4 ? x : y;
+        const v = h < 4 ? y : x;
+        return ((h & 1) === 0 ? u : -u) + ((h & 2) === 0 ? v : -v);
+      }
+
+      noise(x, y) {
+        const X = Math.floor(x) & 255;
+        const Y = Math.floor(y) & 255;
+        const xf = x - Math.floor(x);
+        const yf = y - Math.floor(y);
+        const u = this.fade(xf);
+        const v = this.fade(yf);
+
+        const aa = this.p[this.p[X] + Y];
+        const ab = this.p[this.p[X] + Y + 1];
+        const ba = this.p[this.p[X + 1] + Y];
+        const bb = this.p[this.p[X + 1] + Y + 1];
+
+        const x1 = this.lerp(u, this.grad(aa, xf, yf), this.grad(ba, xf - 1, yf));
+        const x2 = this.lerp(u, this.grad(ab, xf, yf - 1), this.grad(bb, xf - 1, yf - 1));
+
+        return this.lerp(v, x1, x2);
+      }
+
+      fbm(x, y) {
+        let val = this.noise(x, y) * 1.0;
+        val += this.noise(x * 2.1, y * 2.1) * 0.5;
+        val += this.noise(x * 4.3, y * 4.3) * 0.25;
+        return val / 1.75;
+      }
+    }
+
+    const noiseGen = new FastNoise(42);
+
+    // -------------------------------------------------------------
+    // [2] 상태 관리 (State)
+    // -------------------------------------------------------------
+    const state = {
+      baseX: 0.305,          // 표준 화이트 색좌표 x
+      baseY: 0.321,          // 표준 화이트 색좌표 y
+      mpcd: 0.0,             // ① MPCD 변화 (-5.0 ~ +5.0)
+      gradualPx: 30,         // ② 경계 gradual (0 ~ 100 pixel)
+      boxSizePct: 70,        // ③ Box 크기 (50% ~ 100%)
+      roughnessPct: 25,      // ④ 경계 거칠기 (0% ~ 100%)
+      showGuide: true,       // 가이드 표시 여부
+      scanYMode: 'center',   // 'center' (Y=256) 또는 'follow' (마우스 Y)
+      currentScanY: 256,     // 현재 가로 단면 주사선 Y 좌표
+      hoverX: null           // 마우스 호버 X 좌표 (0~512)
+    };
+
+    // DOM 캐싱
+    const canvas = document.getElementById('test-canvas');
+    const ctx = canvas.getContext('2d');
+    const profileCanvas = document.getElementById('profile-canvas');
+    const pCtx = profileCanvas.getContext('2d');
+
+    const canvasContainer = document.getElementById('canvas-container');
+    const boxGuide = document.getElementById('box-guide');
+    const scanlineGuide = document.getElementById('scanline-guide');
+    const hoverVline = document.getElementById('hover-vline');
+    const pixelInspector = document.getElementById('pixel-inspector');
+
+    const sliderMpcd = document.getElementById('slider-mpcd');
+    const sliderGradual = document.getElementById('slider-gradual');
+    const sliderBoxsize = document.getElementById('slider-boxsize');
+    const sliderRoughness = document.getElementById('slider-roughness');
+
+    const valMpcd = document.getElementById('val-mpcd');
+    const valGradual = document.getElementById('val-gradual');
+    const valBoxsize = document.getElementById('val-boxsize');
+    const valRoughness = document.getElementById('val-roughness');
+    const txtMpcdStatus = document.getElementById('txt-mpcd-status');
+
+    const headerMpcdBadge = document.getElementById('header-mpcd-badge');
+    const headerGradualBadge = document.getElementById('header-gradual-badge');
+    const headerBoxsizeBadge = document.getElementById('header-boxsize-badge');
+    const headerRoughnessBadge = document.getElementById('header-roughness-badge');
+    const badgeMpcdDot = document.getElementById('badge-mpcd-dot');
+    const txtCurrentScany = document.getElementById('txt-current-scany');
+
+    // -------------------------------------------------------------
+    // [3] 색채학 변환 공식 (CIE 1931 xy = 0.305, 0.321 기준)
+    // -------------------------------------------------------------
+    function xyToUv(x, y) {
+      const denom = -2 * x + 12 * y + 3;
+      return { u: (4 * x) / denom, v: (6 * y) / denom };
+    }
+
+    function uvToXy(u, v) {
+      const denom = 2 * u - 8 * v + 4;
+      return { x: (3 * u) / denom, y: (2 * v) / denom };
+    }
+
+    function applyMPCD(baseUv, mpcd) {
+      const deltaDuv = mpcd * 0.001;
+      let nu = -0.418;
+      let nv = 0.908;
+      const len = Math.sqrt(nu * nu + nv * nv);
+      nu /= len;
+      nv /= len;
+
+      return {
+        u: baseUv.u + nu * deltaDuv,
+        v: baseUv.v + nv * deltaDuv
+      };
+    }
+
+    function xyToLinearRGB(x, y, Y = 1.0) {
+      const X = (x / y) * Y;
+      const Z = ((1 - x - y) / y) * Y;
+
+      const r =  3.2406 * X - 1.5372 * Y - 0.4986 * Z;
+      const g = -0.9689 * X + 1.8758 * Y + 0.0415 * Z;
+      const b =  0.0557 * X - 0.2040 * Y + 1.0570 * Z;
+
+      return { r, g, b };
+    }
+
+    function calculatePixelColor(mpcd) {
+      const baseUv = xyToUv(state.baseX, state.baseY);
+      const refLin = xyToLinearRGB(state.baseX, state.baseY);
+      const maxRef = Math.max(refLin.r, refLin.g, refLin.b);
+      const scale = 255.0 / maxRef;
+
+      const targetUv = applyMPCD(baseUv, mpcd);
+      const targetXy = uvToXy(targetUv.u, targetUv.v);
+      const targetLin = xyToLinearRGB(targetXy.x, targetXy.y);
+
+      const normR = Math.max(0, Math.min(255, Math.round(targetLin.r * scale)));
+      const normG = Math.max(0, Math.min(255, Math.round(targetLin.g * scale)));
+      const normB = Math.max(0, Math.min(255, Math.round(targetLin.b * scale)));
+
+      return {
+        rgb: { R: normR, G: normG, B: normB },
+        xy: targetXy,
+        uv: targetUv
+      };
+    }
+
+    // -------------------------------------------------------------
+    // [4] 거칠기 오프셋 및 MPCD 단면 샘플링 함수
+    // -------------------------------------------------------------
+    function calculateDistToBox(x, y, boxMinX, boxMaxX, boxMinY, boxMaxY, maxRoughnessPx) {
+      let signedDist;
+
+      if (x >= boxMinX && x <= boxMaxX && y >= boxMinY && y <= boxMaxY) {
+        const dx = Math.min(x - boxMinX, boxMaxX - x);
+        const dy = Math.min(y - boxMinY, boxMaxY - y);
+        signedDist = -Math.min(dx, dy);
+      } else {
+        const dx = Math.max(boxMinX - x, 0, x - boxMaxX);
+        const dy = Math.max(boxMinY - y, 0, y - boxMaxY);
+        signedDist = Math.sqrt(dx * dx + dy * dy);
+      }
+
+      if (maxRoughnessPx > 0) {
+        const noiseOffset = noiseGen.fbm(x * 0.02, y * 0.02) * maxRoughnessPx;
+        signedDist += noiseOffset;
+      }
+
+      return signedDist;
+    }
+
+    function sampleMpcdAt(x, y, boxMinX, boxMaxX, boxMinY, boxMaxY, maxRoughnessPx) {
+      const dist = calculateDistToBox(x, y, boxMinX, boxMaxX, boxMinY, boxMaxY, maxRoughnessPx);
+      const gPx = state.gradualPx;
+
+      if (gPx === 0) {
+        return (dist <= 0) ? state.mpcd : 0.0;
+      } else {
+        const halfG = gPx / 2.0;
+        if (dist <= -halfG) {
+          return state.mpcd;
+        } else if (dist >= halfG) {
+          return 0.0;
+        } else {
+          const t = (dist + halfG) / gPx;
+          return (1.0 - t) * state.mpcd + t * 0.0;
+        }
+      }
+    }
+
+    // -------------------------------------------------------------
+    // [5] 패턴 캔버스 렌더링 Engine
+    // -------------------------------------------------------------
+    function renderPatternCanvas() {
+      const W = canvas.width;
+      const H = canvas.height;
+
+      const imgData = ctx.createImageData(W, H);
+      const data = imgData.data;
+
+      const areaRatio = state.boxSizePct / 100.0;
+      const sideScale = Math.sqrt(areaRatio);
+      const boxW = Math.round(W * sideScale);
+      const boxH = Math.round(H * sideScale);
+
+      const boxMinX = (W - boxW) / 2;
+      const boxMaxX = boxMinX + boxW;
+      const boxMinY = (H - boxH) / 2;
+      const boxMaxY = boxMinY + boxH;
+
+      const maxRoughnessPx = (state.roughnessPct / 100.0) * 45.0;
+
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const pixelIndex = (y * W + x) * 4;
+          const currentMpcd = sampleMpcdAt(x, y, boxMinX, boxMaxX, boxMinY, boxMaxY, maxRoughnessPx);
+
+          const col = calculatePixelColor(currentMpcd).rgb;
+          data[pixelIndex]     = col.R;
+          data[pixelIndex + 1] = col.G;
+          data[pixelIndex + 2] = col.B;
+          data[pixelIndex + 3] = 255;
+        }
+      }
+
+      ctx.putImageData(imgData, 0, 0);
+      updateBoxGuideUI(boxMinX, boxMinY, boxW, boxH);
+    }
+
+    // -------------------------------------------------------------
+    // [6] 가로 MPCD 프로파일 그래프 렌더링 Engine
+    // -------------------------------------------------------------
+    function renderProfileGraph() {
+      const W = profileCanvas.width;
+      const H = profileCanvas.height;
+
+      pCtx.clearRect(0, 0, W, H);
+
+      // 그래프 배경
+      pCtx.fillStyle = '#050505';
+      pCtx.fillRect(0, 0, W, H);
+
+      // 그래프 영역여백 설정
+      const marginLeft = 55;
+      const marginRight = 25;
+      const marginTop = 25;
+      const marginBottom = 30;
+      const graphW = W - marginLeft - marginRight;
+      const graphH = H - marginTop - marginBottom;
+
+      // MPCD Y축 고정 스케일 (-6.0 ~ +6.0 MPCD)
+      const minMpcdScale = -6.0;
+      const maxMpcdScale = 6.0;
+
+      const getX = (pixelX) => marginLeft + (pixelX / 512.0) * graphW;
+      const getY = (mpcdVal) => {
+        const norm = (mpcdVal - minMpcdScale) / (maxMpcdScale - minMpcdScale);
+        return marginTop + (1.0 - norm) * graphH;
+      };
+
+      // 1. 그리드 및 눈금선 그리기
+      pCtx.strokeStyle = '#262626';
+      pCtx.lineWidth = 1;
+      pCtx.font = '10px monospace';
+      pCtx.fillStyle = '#737373';
+
+      const mpcdTicks = [-6, -4, -2, 0, 2, 4, 6];
+      mpcdTicks.forEach(val => {
+        const py = getY(val);
+        pCtx.beginPath();
+        pCtx.moveTo(marginLeft, py);
+        pCtx.lineTo(W - marginRight, py);
+        pCtx.stroke();
+
+        pCtx.textAlign = 'right';
+        pCtx.fillText((val > 0 ? '+' : '') + val.toFixed(1), marginLeft - 8, py + 3);
+      });
+
+      // 0 MPCD 기준 하이라이트 라인
+      const zeroY = getY(0);
+      pCtx.strokeStyle = '#525252';
+      pCtx.lineWidth = 1.5;
+      pCtx.setLineDash([4, 4]);
+      pCtx.beginPath();
+      pCtx.moveTo(marginLeft, zeroY);
+      pCtx.lineTo(W - marginRight, zeroY);
+      pCtx.stroke();
+      pCtx.setLineDash([]);
+
+      // X축 눈금선 (0, 128, 256, 384, 512 px)
+      const xTicks = [0, 128, 256, 384, 512];
+      xTicks.forEach(pxVal => {
+        const px = getX(pxVal);
+        pCtx.strokeStyle = '#1d1d1d';
+        pCtx.beginPath();
+        pCtx.moveTo(px, marginTop);
+        pCtx.lineTo(px, H - marginBottom);
+        pCtx.stroke();
+
+        pCtx.textAlign = 'center';
+        pCtx.fillText(`${pxVal}px`, px, H - marginBottom + 15);
+      });
+
+      // 축 외곽선
+      pCtx.strokeStyle = '#404040';
+      pCtx.lineWidth = 1;
+      pCtx.strokeRect(marginLeft, marginTop, graphW, graphH);
+
+      // 2. 현재 Scan Y 라인의 MPCD 프로파일 샘플링
+      const areaRatio = state.boxSizePct / 100.0;
+      const sideScale = Math.sqrt(areaRatio);
+      const boxW = Math.round(512 * sideScale);
+      const boxH = Math.round(512 * sideScale);
+      const boxMinX = (512 - boxW) / 2;
+      const boxMaxX = boxMinX + boxW;
+      const boxMinY = (512 - boxH) / 2;
+      const boxMaxY = boxMinY + boxH;
+      const maxRoughnessPx = (state.roughnessPct / 100.0) * 45.0;
+
+      const scanY = state.currentScanY;
+      const mpcdProfile = new Array(512);
+
+      let maxVal = -999, minVal = 999;
+
+      for (let x = 0; x < 512; x++) {
+        const val = sampleMpcdAt(x, scanY, boxMinX, boxMaxX, boxMinY, boxMaxY, maxRoughnessPx);
+        mpcdProfile[x] = val;
+        if (val > maxVal) maxVal = val;
+        if (val < minVal) minVal = val;
+      }
+
+      // 3. 프로파일 채우기 영역 (Fill Area)
+      pCtx.beginPath();
+      pCtx.moveTo(getX(0), zeroY);
+      for (let x = 0; x < 512; x++) {
+        pCtx.lineTo(getX(x), getY(mpcdProfile[x]));
+      }
+      pCtx.lineTo(getX(511), zeroY);
+      pCtx.closePath();
+
+      if (state.mpcd > 0) {
+        pCtx.fillStyle = 'rgba(16, 185, 129, 0.15)'; // Greenish tint
+      } else if (state.mpcd < 0) {
+        pCtx.fillStyle = 'rgba(217, 70, 239, 0.15)'; // Magentish tint
+      } else {
+        pCtx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+      }
+      pCtx.fill();
+
+      // 4. 프로파일 메인 커브 그리기
+      pCtx.beginPath();
+      for (let x = 0; x < 512; x++) {
+        const cx = getX(x);
+        const cy = getY(mpcdProfile[x]);
+        if (x === 0) pCtx.moveTo(cx, cy);
+        else pCtx.lineTo(cx, cy);
+      }
+
+      pCtx.lineWidth = 2.5;
+      if (state.mpcd > 0) {
+        pCtx.strokeStyle = '#10b981'; // Greenish
+      } else if (state.mpcd < 0) {
+        pCtx.strokeStyle = '#e056fd'; // Magentish
+      } else {
+        pCtx.strokeStyle = '#38bdf8'; // Cyan
+      }
+      pCtx.stroke();
+
+      // 5. 마우스 호버 X 수직 스캔 가이드선 및 데이터 표시
+      if (state.hoverX !== null && state.hoverX >= 0 && state.hoverX < 512) {
+        const hx = state.hoverX;
+        const hVal = mpcdProfile[hx];
+        const hcx = getX(hx);
+        const hcy = getY(hVal);
+
+        pCtx.strokeStyle = '#facc15'; // Yellow guide line
+        pCtx.lineWidth = 1;
+        pCtx.setLineDash([3, 3]);
+        pCtx.beginPath();
+        pCtx.moveTo(hcx, marginTop);
+        pCtx.lineTo(hcx, H - marginBottom);
+        pCtx.stroke();
+        pCtx.setLineDash([]);
+
+        // 호버 교차 지점 포인트 원
+        pCtx.fillStyle = '#facc15';
+        pCtx.beginPath();
+        pCtx.arc(hcx, hcy, 4.5, 0, Math.PI * 2);
+        pCtx.fill();
+        pCtx.strokeStyle = '#ffffff';
+        pCtx.lineWidth = 1.5;
+        pCtx.stroke();
+      }
+
+      // 하단 통계 수치 업데이트
+      document.getElementById('stat-max-mpcd').textContent = (maxVal > 0 ? '+' : '') + maxVal.toFixed(2);
+      document.getElementById('stat-min-mpcd').textContent = (minVal > 0 ? '+' : '') + minVal.toFixed(2);
+      document.getElementById('stat-flat-width').textContent = `${boxW} px`;
+      document.getElementById('stat-transition-width').textContent = `${state.gradualPx} px`;
+    }
+
+    // -------------------------------------------------------------
+    // [7] 가이드 및 UI 업데이트
+    // -------------------------------------------------------------
+    function updateBoxGuideUI(boxMinX, boxMinY, boxW, boxH) {
+      if (!state.showGuide) {
+        boxGuide.style.display = 'none';
+      } else {
+        boxGuide.style.display = 'block';
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = rect.width / canvas.width;
+        const scaleY = rect.height / canvas.height;
+
+        boxGuide.style.left = `${boxMinX * scaleX + 12}px`; // p-3 오프셋
+        boxGuide.style.top = `${boxMinY * scaleY + 12}px`;
+        boxGuide.style.width = `${boxW * scaleX}px`;
+        boxGuide.style.height = `${boxH * scaleY}px`;
+      }
+
+      // Scanline 오버레이 위치 업데이트
+      const rect = canvas.getBoundingClientRect();
+      const scaleY = rect.height / canvas.height;
+      const scanTopPx = state.currentScanY * scaleY + 12;
+      scanlineGuide.style.top = `${scanTopPx}px`;
+      txtCurrentScany.textContent = `${state.currentScanY} px`;
+    }
+
+    function updateUI() {
+      valMpcd.textContent = (state.mpcd > 0 ? '+' : '') + state.mpcd.toFixed(2);
+      valGradual.textContent = state.gradualPx;
+      valBoxsize.textContent = state.boxSizePct;
+      valRoughness.textContent = state.roughnessPct;
+
+      headerMpcdBadge.textContent = `${(state.mpcd > 0 ? '+' : '') + state.mpcd.toFixed(2)} MPCD`;
+      headerGradualBadge.textContent = `${state.gradualPx} px`;
+      headerBoxsizeBadge.textContent = `${state.boxSizePct}%`;
+      headerRoughnessBadge.textContent = `${state.roughnessPct}%`;
+
+      if (state.mpcd > 0) {
+        txtMpcdStatus.textContent = `+${state.mpcd.toFixed(2)} (Greenish Shift)`;
+        txtMpcdStatus.className = "text-emerald-400 font-bold";
+        badgeMpcdDot.className = "w-2 h-2 rounded-full bg-emerald-400";
+        headerMpcdBadge.className = "text-emerald-400 font-semibold";
+      } else if (state.mpcd < 0) {
+        txtMpcdStatus.textContent = `${state.mpcd.toFixed(2)} (Magentish Shift)`;
+        txtMpcdStatus.className = "text-fuchsia-400 font-bold";
+        badgeMpcdDot.className = "w-2 h-2 rounded-full bg-fuchsia-400";
+        headerMpcdBadge.className = "text-fuchsia-400 font-semibold";
+      } else {
+        txtMpcdStatus.textContent = `0.00 (Standard White)`;
+        txtMpcdStatus.className = "text-white font-bold";
+        badgeMpcdDot.className = "w-2 h-2 rounded-full bg-neutral-300";
+        headerMpcdBadge.className = "text-neutral-300 font-semibold";
+      }
+
+      renderPatternCanvas();
+      renderProfileGraph();
+    }
+
+    // -------------------------------------------------------------
+    // [8] 이벤트 리스너
+    // -------------------------------------------------------------
+    sliderMpcd.addEventListener('input', (e) => {
+      state.mpcd = parseFloat(e.target.value);
+      updateUI();
+    });
+
+    sliderGradual.addEventListener('input', (e) => {
+      state.gradualPx = parseInt(e.target.value, 10);
+      updateUI();
+    });
+
+    sliderBoxsize.addEventListener('input', (e) => {
+      state.boxSizePct = parseInt(e.target.value, 10);
+      updateUI();
+    });
+
+    sliderRoughness.addEventListener('input', (e) => {
+      state.roughnessPct = parseInt(e.target.value, 10);
+      updateUI();
+    });
+
+    // 프리셋 버튼
+    document.querySelectorAll('.btn-preset-mpcd').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const val = parseFloat(btn.dataset.val);
+        state.mpcd = val;
+        sliderMpcd.value = val;
+        updateUI();
+      });
+    });
+
+    document.querySelectorAll('.btn-preset-gradual').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const val = parseInt(btn.dataset.val, 10);
+        state.gradualPx = val;
+        sliderGradual.value = val;
+        updateUI();
+      });
+    });
+
+    document.querySelectorAll('.btn-preset-boxsize').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const val = parseInt(btn.dataset.val, 10);
+        state.boxSizePct = val;
+        sliderBoxsize.value = val;
+        updateUI();
+      });
+    });
+
+    document.querySelectorAll('.btn-preset-roughness').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const val = parseInt(btn.dataset.val, 10);
+        state.roughnessPct = val;
+        sliderRoughness.value = val;
+        updateUI();
+      });
+    });
+
+    // Scanline 위치 모드 토글
+    const btnScanCenter = document.getElementById('btn-scan-center');
+    const btnScanFollow = document.getElementById('btn-scan-follow');
+
+    btnScanCenter.addEventListener('click', () => {
+      state.scanYMode = 'center';
+      state.currentScanY = 256;
+      btnScanCenter.className = "bg-cyan-600 text-white px-2 py-0.5 rounded font-medium transition";
+      btnScanFollow.className = "text-neutral-400 hover:text-white px-2 py-0.5 rounded font-medium transition";
+      updateUI();
+    });
+
+    btnScanFollow.addEventListener('click', () => {
+      state.scanYMode = 'follow';
+      btnScanFollow.className = "bg-cyan-600 text-white px-2 py-0.5 rounded font-medium transition";
+      btnScanCenter.className = "text-neutral-400 hover:text-white px-2 py-0.5 rounded font-medium transition";
+      updateUI();
+    });
+
+    // 난수 시드 재생성
+    document.getElementById('btn-reseed').addEventListener('click', () => {
+      noiseGen.reseed(Math.floor(Math.random() * 100000));
+      updateUI();
+    });
+
+    document.getElementById('chk-show-guide').addEventListener('change', (e) => {
+      state.showGuide = e.target.checked;
+      renderPatternCanvas();
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      state.mpcd = 0.0;
+      state.gradualPx = 30;
+      state.boxSizePct = 70;
+      state.roughnessPct = 25;
+      state.showGuide = true;
+      state.scanYMode = 'center';
+      state.currentScanY = 256;
+
+      sliderMpcd.value = 0.0;
+      sliderGradual.value = 30;
+      sliderBoxsize.value = 70;
+      sliderRoughness.value = 25;
+      document.getElementById('chk-show-guide').checked = true;
+
+      btnScanCenter.className = "bg-cyan-600 text-white px-2 py-0.5 rounded font-medium transition";
+      btnScanFollow.className = "text-neutral-400 hover:text-white px-2 py-0.5 rounded font-medium transition";
+
+      noiseGen.reseed(42);
+      updateUI();
+    });
+
+    document.getElementById('btn-fullscreen').addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        canvasContainer.requestFullscreen().catch(err => alert(`전체화면 오류: ${err.message}`));
+      } else {
+        document.exitFullscreen();
+      }
+    });
+
+    // -------------------------------------------------------------
+    // [9] 인터랙티브 마우스 호버 및 그래프 동기화
+    // -------------------------------------------------------------
+    function handleCanvasHover(e) {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+
+      const x = Math.floor((e.clientX - rect.left) * scaleX);
+      const y = Math.floor((e.clientY - rect.top) * scaleY);
+
+      if (x < 0 || x >= canvas.width || y < 0 || y >= canvas.height) {
+        pixelInspector.classList.add('hidden');
+        hoverVline.classList.add('hidden');
+        state.hoverX = null;
+        renderProfileGraph();
+        return;
+      }
+
+      state.hoverX = x;
+      if (state.scanYMode === 'follow') {
+        state.currentScanY = y;
+      }
+
+      // X축 수직 라인 연동
+      hoverVline.classList.remove('hidden');
+      hoverVline.style.left = `${e.clientX - rect.left}px`;
+
+      // 인스펙터 갱신
+      const areaRatio = state.boxSizePct / 100.0;
+      const sideScale = Math.sqrt(areaRatio);
+      const boxW = Math.round(canvas.width * sideScale);
+      const boxH = Math.round(canvas.height * sideScale);
+      const boxMinX = (canvas.width - boxW) / 2;
+      const boxMaxX = boxMinX + boxW;
+      const boxMinY = (canvas.height - boxH) / 2;
+      const boxMaxY = boxMinY + boxH;
+      const maxRoughnessPx = (state.roughnessPct / 100.0) * 45.0;
+
+      const currentMpcd = sampleMpcdAt(x, y, boxMinX, boxMaxX, boxMinY, boxMaxY, maxRoughnessPx);
+      const isInside = (x >= boxMinX && x <= boxMaxX && y >= boxMinY && y <= boxMaxY);
+
+      pixelInspector.classList.remove('hidden');
+      let tooltipX = e.clientX - rect.left + 15;
+      let tooltipY = e.clientY - rect.top + 15;
+      if (tooltipX + 210 > rect.width) tooltipX -= 220;
+      if (tooltipY + 160 > rect.height) tooltipY -= 170;
+
+      pixelInspector.style.left = `${tooltipX}px`;
+      pixelInspector.style.top = `${tooltipY}px`;
+
+      document.getElementById('inspect-pos').textContent = `X: ${x}, Y: ${y}`;
+      const inspectZone = document.getElementById('inspect-zone');
+      inspectZone.textContent = isInside ? '내부 Box' : '외부 영역';
+      inspectZone.className = `font-bold ${isInside ? 'text-blue-400' : 'text-neutral-400'}`;
+
+      document.getElementById('inspect-mpcd').textContent = (currentMpcd > 0 ? '+' : '') + currentMpcd.toFixed(2);
+      const colorData = calculatePixelColor(currentMpcd);
+      document.getElementById('inspect-rgb').textContent = `${colorData.rgb.R}, ${colorData.rgb.G}, ${colorData.rgb.B}`;
+      document.getElementById('inspect-color-swatch').style.backgroundColor = `rgb(${colorData.rgb.R}, ${colorData.rgb.G}, ${colorData.rgb.B})`;
+      document.getElementById('inspect-xy').textContent = `${colorData.xy.x.toFixed(4)}, ${colorData.xy.y.toFixed(4)}`;
+      document.getElementById('inspect-uv').textContent = `${colorData.uv.u.toFixed(4)}, ${colorData.uv.v.toFixed(4)}`;
+
+      // 그래프 업데이트
+      renderProfileGraph();
+      updateBoxGuideUI(boxMinX, boxMinY, boxW, boxH);
+    }
+
+    canvas.addEventListener('mousemove', handleCanvasHover);
+    canvas.addEventListener('mouseleave', () => {
+      pixelInspector.classList.add('hidden');
+      hoverVline.classList.add('hidden');
+      state.hoverX = null;
+      renderProfileGraph();
+    });
+
+    // 프로파일 그래프 마우스 호버 처리
+    profileCanvas.addEventListener('mousemove', (e) => {
+      const rect = profileCanvas.getBoundingClientRect();
+      const marginLeft = 55;
+      const marginRight = 25;
+      const graphW = rect.width - marginLeft - marginRight;
+
+      const mouseX = e.clientX - rect.left;
+      if (mouseX >= marginLeft && mouseX <= rect.width - marginRight) {
+        const ratio = (mouseX - marginLeft) / graphW;
+        const pixelX = Math.round(ratio * 512);
+        state.hoverX = Math.max(0, Math.min(511, pixelX));
+
+        const infoBox = document.getElementById('graph-hover-info');
+        infoBox.classList.remove('hidden');
+        document.getElementById('graph-x-val').textContent = state.hoverX;
+
+        // 샘플 MPCD 구하기
+        const areaRatio = state.boxSizePct / 100.0;
+        const sideScale = Math.sqrt(areaRatio);
+        const boxW = Math.round(512 * sideScale);
+        const boxH = Math.round(512 * sideScale);
+        const boxMinX = (512 - boxW) / 2;
+        const boxMaxX = boxMinX + boxW;
+        const boxMinY = (512 - boxH) / 2;
+        const boxMaxY = boxMinY + boxH;
+        const maxRoughnessPx = (state.roughnessPct / 100.0) * 45.0;
+
+        const val = sampleMpcdAt(state.hoverX, state.currentScanY, boxMinX, boxMaxX, boxMinY, boxMaxY, maxRoughnessPx);
+        document.getElementById('graph-mpcd-val').textContent = (val > 0 ? '+' : '') + val.toFixed(2);
+
+        renderProfileGraph();
+      }
+    });
+
+    profileCanvas.addEventListener('mouseleave', () => {
+      document.getElementById('graph-hover-info').classList.add('hidden');
+      state.hoverX = null;
+      renderProfileGraph();
+    });
+
+    window.addEventListener('resize', () => {
+      updateUI();
+    });
+
+    // 초기화 및 실행
+    updateUI();
+  </script>
+</body>
+</html>
+```
